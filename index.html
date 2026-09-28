@@ -1,11 +1,21 @@
 <!DOCTYPE html>
 <!--
-  Chromadrop v0.12.12
+  Chromadrop v0.12.13
   Image palette extractor for 3D artists.
   Marcelo Souza / Kumodot.art - 2026 // @Msouza3d
   Support: https://ko-fi.com/msouza3d
 
   CHANGELOG
+  v0.12.13 (2026-09-28)
+    - Red warning when a link or a Library file carried code-like text (<, >,
+      double quotes, backslashes, line breaks, on...= handlers, javascript:,
+      import os, __x__, triple quotes, eval/exec). The text is cleaned anyway;
+      the warning says where it came from. Plain punctuation, long names and
+      emoji are cleaned silently (no false alarms).
+    - Palettes from such a source are marked (red icon in the Library) and the
+      Cinema 4D tab shows a red note while one is loaded.
+    - The stored Library is checked on load too: a bad import from an older
+      version shows the warning once, after being cleaned.
   v0.12.12 (2026-09-28)
     - Security: Library import could run script in the page (XSS). The
       palette id from an imported .json went into the page unescaped, and the
@@ -226,7 +236,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chromadrop v0.12.12 · image palette extractor</title>
+<title>Chromadrop v0.12.13 · image palette extractor</title>
 <meta name="description" content="Pull color palettes from any image. Auto-detect or pin colors, then copy HEX, RGB, sRGB and linear values straight into Houdini, C4D, Blender. Share as PNG card, Markdown, Slack or link.">
 <meta name="theme-color" content="#141518">
 <meta property="og:type" content="website">
@@ -474,6 +484,14 @@ body.viewing .app{display:none}
 .vcredit{color:var(--fg3);font-size:12px}
 .vcredit a{color:var(--fg2)}
 @media (max-width:700px){.vbar,.vfoot{position:static}.vgrid{padding:14px;grid-auto-rows:max-content}.vsw{height:96px}}
+#suspectBar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:80;width:min(720px,94vw);display:flex;gap:12px;align-items:flex-start;background:#3a1414;border:1px solid #e0564a;color:#ffd9d4;padding:10px 12px 10px 14px;border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:13px}
+#suspectBar[hidden]{display:none}
+#suspectBar b{color:#ff8a7d;white-space:nowrap}
+#suspectBar span{flex:1}
+#suspectBar button{background:transparent;border-color:#e0564a;color:#ffd9d4;padding:3px 10px}
+.suspectNote{background:#3a1414;border:1px solid #e0564a;color:#ffd9d4;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:8px}
+.suspectNote[hidden]{display:none}
+.hsus{color:#e0564a;margin-left:6px;cursor:help}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;transition:.18s;background:#000d;border:1px solid var(--line);padding:8px 14px;border-radius:20px;pointer-events:none;font:12px var(--mono);z-index:50}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:40;padding:20px}
@@ -583,7 +601,7 @@ body.viewing .app{display:none}
 <body>
 <div class="app">
   <header class="top">
-    <div class="brand">Chroma<span class="dot">•</span>drop<span class="ver" id="verBadge">v0.12.12</span></div>
+    <div class="brand">Chroma<span class="dot">•</span>drop<span class="ver" id="verBadge">v0.12.13</span></div>
     <nav class="modtabs" id="modTabs"></nav>
     <div class="spacer"></div>
     <button id="btnOpen" class="primary">Open image</button>
@@ -808,7 +826,7 @@ body.viewing .app{display:none}
     <header><h3>About</h3><button class="ghost" data-close>✕</button></header>
     <div class="body">
       <div class="big">Chroma<span style="color:var(--brand)">•</span>drop</div>
-      <div style="font:12px var(--mono);color:var(--brand)" id="aboutVer">v0.12.12</div>
+      <div style="font:12px var(--mono);color:var(--brand)" id="aboutVer">v0.12.13</div>
       <p>Extract palettes from images. Auto-detect dominant colors or pin them by hand, then copy values straight into Houdini, C4D, Blender or any color field. Everything runs locally: images are never uploaded, and your Library lives in this browser.</p>
       <div class="credit" id="creditLine"></div>
       <p>Enjoying it? <br><a class="kofi" href="https://ko-fi.com/msouza3d" target="_blank" rel="noopener">Support Marcelo Souza</a></p>
@@ -904,6 +922,7 @@ body.viewing .app{display:none}
           <label title="On: the link opens a read-only page made for artists (big swatches, click to copy, downloads). Off: it opens the full editor."><input type="checkbox" id="sViewer" checked> Link opens the read-only viewer</label>
           <label title="Off: the viewer shows no author name or Ko-fi button, and its PNG card / PDF downloads have no credit footer"><input type="checkbox" id="sCredits" checked> Show my credits in the viewer</label>
         </div>
+        <div class="suspectNote" id="shareSuspect" hidden>⚠ This palette came from a source with code-like text. The script below was cleaned and checked, but only run it if you trust where the palette came from.</div>
         <textarea id="shareText" readonly spellcheck="false"></textarea>
         <div class="sharefoot">
           <span class="note" id="shareNote"></span>
@@ -990,6 +1009,7 @@ body.viewing .app{display:none}
   </div>
 </div>
 
+<div id="suspectBar" role="alert" hidden><b>⚠ Heads up</b><span id="suspectMsg"></span><button id="suspectClose">Dismiss</button></div>
 <div id="toast"></div>
 <div id="supportCard" role="dialog" aria-label="Support Chromadrop" hidden>
   <div class="sc-heart">♥</div>
@@ -1006,7 +1026,7 @@ body.viewing .app{display:none}
 // ============================================================
 // Chromadrop
 // ============================================================
-const APP = { name: "Chromadrop", version: "0.12.12", year: 2026 };
+const APP = { name: "Chromadrop", version: "0.12.13", year: 2026 };
 const CREDIT = `Marcelo Souza / Kumodot.art - ${APP.year} // @Msouza3d`;
 console.log(`${APP.name} v${APP.version} loaded`);
 
@@ -1021,6 +1041,17 @@ const TITLE_MAX = 20, NAME_MAX = 32;             // palette name / color name le
 const cleanText = (s, max = 80) => String(s ?? "").normalize("NFC").replace(/[^\p{L}\p{N} _\-.,&#+]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, max);
 // Text placed in a Python comment or docstring: one line, no quotes or backslashes, so it can never become code
 const pyText = s => cleanText(s, TITLE_MAX).replace(/["'\\]/g, "");
+// Code-like text: signals that almost never show up in a real palette or color name. Only used to WARN
+// (cleaning happens anyway). Plain punctuation, long names and emoji are not signals, so no false alarms.
+const SUSPECT_RX = [
+  /[<>"\\`]/,                                        // HTML / string breakers
+  /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/,         // line breaks and control characters
+  /\bon[a-z]{3,}\s*=/i, /javascript:/i,              // HTML event handlers, js: URLs
+  /\bimport\s+(os|sys|subprocess|shutil|socket|builtins|urllib|requests|ctypes)\b/i, /\bfrom\s+\w+\s+import\b/i,
+  /__\w+__/, /"{3}|'{3}/, /\b(eval|exec|compile|system|popen)\s*\(/i,
+];
+const isSuspect = v => v != null && (typeof v === "object" || SUSPECT_RX.some(rx => rx.test(String(v))));
+function showSuspect(msg) { $("#suspectMsg").textContent = msg; $("#suspectBar").hidden = false; }
 
 // ---------------- State ----------------
 const state = {
@@ -1805,7 +1836,7 @@ $("#clearMenu").addEventListener("click", e => {
   const b = e.target.closest("[data-clear]"); if (!b || b.disabled) return;
   const g = b.dataset.clear, test = CLEAR_GROUPS[g];
   const n = state.palette.filter(test).length;
-  if (g === "all") { state.palette = []; state.pinCounter = 0; state.selId = null; state.suppressed = []; }
+  if (g === "all") { state.palette = []; state.pinCounter = 0; state.selId = null; state.suppressed = []; state.suspect = null; }
   else {
     if (g === "auto") state.palette.forEach(suppressAuto);
     state.palette = state.palette.filter(c => !test(c));
@@ -2382,6 +2413,8 @@ $("#vEditor").addEventListener("click", () => {
   location.hash = q.toString(); location.reload();
 });
 
+$("#suspectClose").addEventListener("click", () => { $("#suspectBar").hidden = true; });
+
 // ---------------- Share (Markdown / Slack / plain / link) ----------------
 const paletteTitle = () => state.title != null ? state.title : state.imgName;
 let shareFmt = "card";
@@ -2564,6 +2597,7 @@ function renderShare() {
   $("#shareText").value = buildShare(shareFmt);
   const isC4D = shareFmt === "c4d";
   $("#c4dOpts").style.display = isC4D ? "" : "none";
+  $("#shareSuspect").hidden = !(isC4D && state.suspect);
   $("#textOpts").style.display = ["md", "slack", "plain"].includes(shareFmt) ? "" : "none";
   $("#linkOpts").style.display = ["md", "slack", "plain", "link"].includes(shareFmt) ? "" : "none";
   const dl = DL[shareFmt];
@@ -2616,6 +2650,8 @@ function loadFromHash() {
     id: state.nextId++, source: "pin", name: cleanText(names[i], NAME_MAX), userNamed: !!cleanText(names[i], NAME_MAX), u: null, v: null,
     r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16),
   }));
+  state.suspect = isSuspect(q.get("t")) || names.some(isSuspect) ? "link" : null;
+  if (state.suspect) showSuspect("This link contained code-like text in its names. Chromadrop removed it and the palette is safe to use, but be careful where the link came from.");
   const t = cleanText(q.get("t"), TITLE_MAX);
   if (t) { state.title = t; state.imgName = t; }
   render();
@@ -3216,6 +3252,13 @@ const newLibId = () => "p" + Date.now().toString(36) + Math.random().toString(36
 // One cleaner for both: safe id token, #RRGGBB colors, whitelisted names, numeric date. Returns null if unusable.
 const LIB_ID_OK = /^[A-Za-z0-9_-]{1,32}$/;
 const okHex = h => typeof h === "string" && /^#[0-9a-f]{6}$/i.test(h);
+// true when a raw Library entry carries code-like text in its id, name or colors
+function libEntrySuspect(p) {
+  if (!p || typeof p !== "object") return false;
+  if (p.id != null && !(typeof p.id === "string" && LIB_ID_OK.test(p.id)) && isSuspect(p.id)) return true;
+  if (isSuspect(p.name)) return true;
+  return (Array.isArray(p.colors) ? p.colors : []).some(c => c && typeof c === "object" && (isSuspect(c.name) || isSuspect(c.hex)));
+}
 function cleanLibEntry(p) {
   if (!p || typeof p !== "object") return null;
   const colors = (Array.isArray(p.colors) ? p.colors : [])
@@ -3227,10 +3270,12 @@ function cleanLibEntry(p) {
     name: cleanText(p.name, TITLE_MAX) || "Imported",
     created: Number.isFinite(p.created) ? p.created : Date.now(),
     colors,
+    ...(p.suspect === true || libEntrySuspect(p) ? { suspect: true } : {}),
   };
 }
 { // re-clean whatever is stored (older versions or a bad import), drop duplicates, save back
   const raw = LS.get(LIB_KEY, []), seen = new Set();
+  if (Array.isArray(raw) && raw.some(libEntrySuspect)) showSuspect("Your saved Library contained code-like text (probably from an older import). Chromadrop cleaned it; those palettes are marked with a red ⚠.");
   lib = (Array.isArray(raw) ? raw : []).map(cleanLibEntry).filter(p => p && !seen.has(p.id) && seen.add(p.id));
   if (JSON.stringify(lib) !== JSON.stringify(raw)) LS.set(LIB_KEY, lib);
 }
@@ -3275,7 +3320,7 @@ function renderLib(flashId) {
   list.innerHTML = sortedLib().map(p => `
     <div class="hcard${p.id === flashId ? " flash" : ""}" data-id="${esc(p.id)}" draggable="true" title="${manual ? "Drag to reorder, or drag onto the palette to load (asks Replace or Merge)" : "Drag onto the palette to load (asks Replace or Merge). Switch sort to Manual to reorder."}">
       <div class="hstrip">${p.colors.map(c => `<i style="background:${c.hex}" data-hex="${c.hex}" title="${esc(c.name || "")} ${c.hex} (click to copy)"></i>`).join("")}</div>
-      <div class="hmeta"><span class="hname">${esc(p.name)}</span><span class="hdate">${p.colors.length} · ${fmtDate(p.created)}</span></div>
+      <div class="hmeta"><span class="hname">${esc(p.name)}${p.suspect ? '<span class="hsus" title="This palette came with code-like text. Chromadrop cleaned it.">⚠</span>' : ""}</span><span class="hdate">${p.colors.length} · ${fmtDate(p.created)}</span></div>
       <div class="hact">
         <button data-act="load" title="Load into the stage (replaces the current palette)">Load</button>
         <button data-act="add" title="Merge: add the colors you don't have yet">+ Add</button>
@@ -3353,7 +3398,8 @@ function loadLibEntry(p, append) {
   const src = append ? newLibColors(p) : p.colors;
   const cols = src.map(c => ({ id: state.nextId++, source: "pin", origin: p.origin || "history", ...hexToRgb(c.hex), name: cleanText(c.name, NAME_MAX), userNamed: !!cleanText(c.name, NAME_MAX), u: null, v: null }));
   state.palette = append ? [...state.palette, ...cols] : cols;
-  if (!append) { state.title = cleanText(p.name, TITLE_MAX); state.selId = null; }
+  if (!append) { state.title = cleanText(p.name, TITLE_MAX); state.selId = null; state.suspect = null; }
+  if (p.suspect) state.suspect = "library";
   render();
   const skipped = p.colors.length - cols.length;
   toast(append ? `Merged ${cols.length} color${cols.length === 1 ? "" : "s"} from "${p.name}"` + (skipped ? ` (${skipped} already there)` : "") : `Loaded "${p.name}"`);
@@ -3461,6 +3507,8 @@ function importLibFile(file) {
   rd.onload = () => {
     let data; try { data = JSON.parse(rd.result); } catch { return toast("Not a valid .json file"); }
     const clean = p => cleanLibEntry(p) || { colors: [] };
+    const nSus = (data && Array.isArray(data.palettes) ? data.palettes : data && Array.isArray(data.colors) ? [data] : []).filter(libEntrySuspect).length;
+    if (nSus) showSuspect(`${nSus} palette${nSus === 1 ? "" : "s"} in this file contained code-like text. Chromadrop cleaned ${nSus === 1 ? "it" : "them"}, but be careful where the file came from.`);
     let incoming = [];
     if (data && (data.type === "chromadrop-library" || data.type === "chromadrop-history") && Array.isArray(data.palettes)) incoming = data.palettes.map(clean);
     else if (data && Array.isArray(data.colors)) incoming = [clean({ name: data.name, colors: data.colors.filter(c => c && typeof c === "object").map(c => ({ hex: c.hex, name: c.name, w: c.coverage })) })];
