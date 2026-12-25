@@ -1,2 +1,5 @@
 # Everything local-only lives in _local/ (handoff notes, test assets, demo media, source screenshots)
 _local/
+
+# Python cache
+__pycache__/

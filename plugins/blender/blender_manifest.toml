@@ -1,0 +1,15 @@
+schema_version = "1.0.0"
+id = "ms_chromadrop"
+version = "0.2.1"
+name = "MS Chromadrop"
+tagline = "Palettes and gradients from images, as materials and ramps"
+maintainer = "Marcelo Souza / Kumodot.art"
+type = "add-on"
+website = "https://kumodot.github.io/Chromadrop/"
+tags = ["Material", "Paint", "Import-Export"]
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Open images and .cdrop files, save cards"
+clipboard = "Copy color values"

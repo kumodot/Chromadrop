@@ -1,11 +1,30 @@
 <!DOCTYPE html>
 <!--
-  Chromadrop v0.12.13
+  Chromadrop v0.13.2
   Image palette extractor for 3D artists.
   Marcelo Souza / Kumodot.art - 2026 // @Msouza3d
   Support: https://ko-fi.com/msouza3d
 
   CHANGELOG
+  v0.13.2 (2026-12-25)
+    - Plugins: Blender and 3ds Max are out, Cinema 4D and Houdini coming soon.
+  v0.13.1 (2026-12-25)
+    - "Save .cdrop" button at the top, next to Open image (Ctrl+S): the file
+      that opens in the Chromadrop plugins.
+    - Share has its own "3D plugins (.cdrop)" tab, next to Image and Text.
+    - The old "Save" is now "To Library", since it saves in the browser.
+    - The scripts to paste (Cinema 4D, C4D gradient, Blender) moved to the end
+      of Share > Apps, for people without the plugin.
+  v0.13.0 (2026-12-25)
+    - Gradient tool (Image module, G): drag a line over the image and get a
+      gradient. Detail sets how many stops it keeps, Radius how wide it
+      samples. Drag the ends to adjust. Copy as CSS, add the stops to the
+      palette, export to Cinema 4D (Share > Apps > C4D gradient script).
+    - .cdrop files: the palette (and the gradient) in one small file. Drop one
+      on the image area or import it in the Library. The Chromadrop plugins
+      read and write it too.
+    - New exports: Procreate (.swatches) and Blender (palette script, same
+      template check as the Cinema 4D one). Both are in the viewer as well.
   v0.12.13 (2026-09-28)
     - Red warning when a link or a Library file carried code-like text (<, >,
       double quotes, backslashes, line breaks, on...= handlers, javascript:,
@@ -236,7 +255,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chromadrop v0.12.13 · image palette extractor</title>
+<title>Chromadrop v0.13.2 · image palette extractor</title>
 <meta name="description" content="Pull color palettes from any image. Auto-detect or pin colors, then copy HEX, RGB, sRGB and linear values straight into Houdini, C4D, Blender. Share as PNG card, Markdown, Slack or link.">
 <meta name="theme-color" content="#141518">
 <meta property="og:type" content="website">
@@ -355,6 +374,18 @@ main{display:grid;grid-template-columns:1fr 500px;min-height:0}
 #markers.hidden .pin{display:none}
 .nbadge{font:700 10px var(--mono);min-width:20px;height:18px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;background:var(--bg3);color:var(--fg)}
 .row.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#gradLine{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;display:none}
+#gradLine line.a{stroke:#000;stroke-width:5;opacity:.55}
+#gradLine line.b{stroke:#fff;stroke-width:2}
+.gradend{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #000;cursor:grab;display:none;z-index:3;touch-action:none}
+#imgBox.gradmode{cursor:crosshair}
+#imgBox.gradmode .pin{pointer-events:none;opacity:.35}
+#gradBar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(680px,calc(100% - 28px));display:none;flex-direction:column;gap:8px;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:4}
+#gradBar .gprev{position:relative;height:34px;border-radius:6px}
+#gradBar .gprev i{position:absolute;bottom:-3px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px #000}
+#gradBar .gctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#gradBar .gctl .spacer{flex:1}
+#gradBar .d{color:var(--fg3);font-size:12px}
 #loupe{position:absolute;pointer-events:none;display:none;width:120px;height:140px;border-radius:10px;overflow:hidden;border:1px solid #000;box-shadow:0 6px 20px rgba(0,0,0,.6);background:#000}
 .hint{padding:6px 14px;color:var(--fg3);font-size:12px;border-top:1px solid var(--line);background:var(--bg2);display:flex;gap:16px;flex-wrap:wrap}
 .hint a{color:var(--fg3)}
@@ -422,6 +453,15 @@ aside.panel.libdrop{box-shadow:inset 0 0 0 2px var(--accent)}
 .panel-foot{border-top:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .panel-foot .line{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .panel-foot .line .spacer{flex:1}
+#btnCdrop{border-color:var(--brand);color:var(--brand);background:var(--img-tint);font-weight:600}
+#btnCdrop:hover{color:var(--img-ink);background:var(--brand)}
+.cdropbox{display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 20px;border:1px solid var(--line);border-radius:8px;text-align:center}
+.cdropbox .cdstrip{display:flex;width:100%;height:84px;border-radius:6px;overflow:hidden}
+.cdropbox .cdstrip i{flex:1}
+.cdropbox .cdgrad{width:100%;height:20px;border-radius:6px}
+.cdropbox p{margin:0;color:var(--fg2);max-width:560px;line-height:1.5}
+.cdropbox a{color:var(--brand)}
+.cdropbox button{font-size:15px;padding:11px 26px}
 button.ghost.support{color:#e9c98f;background:rgba(224,163,58,.10);border-color:rgba(224,163,58,.32)}
 button.ghost.support:hover{color:var(--img2);background:rgba(224,163,58,.18);border-color:rgba(224,163,58,.6)}
 button.support .heart{color:var(--brand);display:inline-block}
@@ -601,11 +641,12 @@ body.viewing .app{display:none}
 <body>
 <div class="app">
   <header class="top">
-    <div class="brand">Chroma<span class="dot">•</span>drop<span class="ver" id="verBadge">v0.12.13</span></div>
+    <div class="brand">Chroma<span class="dot">•</span>drop<span class="ver" id="verBadge">v0.13.2</span></div>
     <nav class="modtabs" id="modTabs"></nav>
     <div class="spacer"></div>
-    <button id="btnOpen" class="primary">Open image</button>
-    <input type="file" id="file" accept="image/*" hidden>
+    <button id="btnOpen" class="primary" title="An image, or a .cdrop palette file">Open image</button>
+    <button id="btnCdrop" title="Save the palette (and the gradient) as a file. Opens here and in the Blender and 3ds Max plugins (Ctrl+S)">⤓ Save .cdrop</button>
+    <input type="file" id="file" accept="image/*,.cdrop" hidden>
     <button id="btnSupport" class="ghost support" title="Support Marcelo Souza on Ko-fi"><span class="heart">♥</span> Support</button>
     <button id="btnSettings" class="ghost">Settings</button>
     <button id="btnAbout" class="ghost">About</button>
@@ -637,6 +678,7 @@ body.viewing .app{display:none}
           </label>
           <label><input type="checkbox" id="showMarkers" checked> Show pins</label>
           <label><input type="checkbox" id="showLoupe" checked> Loupe</label>
+          <button id="btnGrad" class="ghost" title="Drag a line over the image to sample a gradient. Shortcut: G">Gradient</button>
         </div>
         <div class="sep"></div>
         <div class="grp">
@@ -657,9 +699,21 @@ body.viewing .app{display:none}
       <div id="stage" class="stagebox">
         <div id="drop">
           <b>Drop an image here</b>
-          <span>or paste with Ctrl+V, or use Open image</span>
+          <span>or paste with Ctrl+V, or use Open image. Also opens .cdrop palettes</span>
         </div>
-        <div id="imgBox"><img id="img" alt=""><canvas id="blockCanvas"></canvas><div id="markers"></div></div>
+        <div id="imgBox"><img id="img" alt=""><canvas id="blockCanvas"></canvas><div id="markers"></div><svg id="gradLine"><line class="a"/><line class="b"/></svg><div class="gradend" data-end="0"></div><div class="gradend" data-end="1"></div></div>
+        <div id="gradBar">
+          <div class="gprev" id="gradPrev"></div>
+          <div class="gctl">
+            <label title="How closely the stops follow the image. Low = a few key colors, high = every change">Detail <input type="range" id="gradDetail" min="1" max="100" value="45"></label>
+            <span class="d" id="gradInfo"></span>
+            <span class="spacer"></span>
+            <button id="gradFlip" title="Reverse the gradient">Flip</button>
+            <button id="gradAdd" title="Add every stop to the palette">+ Colors</button>
+            <button id="gradCss" title="Copy as a CSS linear-gradient">Copy CSS</button>
+            <button id="gradExport" class="primary" title="A .cdrop file for the plugins, or a Cinema 4D gradient script">Export…</button>
+          </div>
+        </div>
         <canvas id="loupe" width="120" height="140"></canvas>
         <aside class="history" id="history">
           <button class="hist-handle" id="histHandle" title="Library (L)"><span>Library</span><b id="histCount">0</b></button>
@@ -674,19 +728,19 @@ body.viewing .app{display:none}
             </select>
             <button class="ghost" id="histClose" title="Close (H)">✕</button>
           </div>
-          <div class="hist-drop" id="histDrop">Drag <b>Save</b> from the palette here<br>or <button id="histSaveBtn">Save current palette</button></div>
+          <div class="hist-drop" id="histDrop">Drag <b>To Library</b> from the palette here<br>or <button id="histSaveBtn">Save current palette</button></div>
           <div class="hist-list" id="histList"></div>
           <div class="hist-foot">
             <span title="Stored in this browser's local storage. Use Export to back it up.">Saved in this browser</span>
             <span class="spacer"></span>
             <button class="ghost" id="histExport" title="Download the whole library as .json">Export</button>
             <button class="ghost" id="histImport" title="Import a library or a palette .json">Import</button>
-            <input type="file" id="histFile" accept=".json,application/json" hidden>
+            <input type="file" id="histFile" accept=".cdrop,.json,application/json" hidden>
           </div>
         </aside>
       </div>
       <div class="hint">
-        <span>Click empty: new pin</span><span>Click pin: select</span><span>Drag: move</span><span>Del: delete selected</span><span>E: extract</span><span>B: blocks view</span><span>L: library</span><span>C: copy card</span><span>V: value</span>
+        <span>Click empty: new pin</span><span>Click pin: select</span><span>Drag: move</span><span>Del: delete selected</span><span>E: extract</span><span>B: blocks view</span><span>L: library</span><span>C: copy card</span><span>V: value</span><span>G: gradient</span><span>Ctrl+S: save .cdrop</span>
         <span class="grow"></span>
         <a href="https://ko-fi.com/msouza3d" target="_blank" rel="noopener">Support Marcelo Souza</a>
       </div>
@@ -754,7 +808,7 @@ body.viewing .app{display:none}
     <aside class="panel">
       <div class="panel-head">
         <h2>Palette</h2><span class="count" id="count">0</span>
-        <button id="btnSavePal" draggable="true" title="Save to the Library: click, or drag onto the Library tab">★ Save</button>
+        <button id="btnSavePal" draggable="true" title="Keep it in this browser's Library: click, or drag onto the Library tab. For a file, use Save .cdrop">★ To Library</button>
         <span class="spacer"></span>
         <label title="How RGB / 0-1 values are wrapped when copied">Copy as
           <select id="copyStyle">
@@ -826,7 +880,7 @@ body.viewing .app{display:none}
     <header><h3>About</h3><button class="ghost" data-close>✕</button></header>
     <div class="body">
       <div class="big">Chroma<span style="color:var(--brand)">•</span>drop</div>
-      <div style="font:12px var(--mono);color:var(--brand)" id="aboutVer">v0.12.13</div>
+      <div style="font:12px var(--mono);color:var(--brand)" id="aboutVer">v0.13.2</div>
       <p>Extract palettes from images. Auto-detect dominant colors or pin them by hand, then copy values straight into Houdini, C4D, Blender or any color field. Everything runs locally: images are never uploaded, and your Library lives in this browser.</p>
       <div class="credit" id="creditLine"></div>
       <p>Enjoying it? <br><a class="kofi" href="https://ko-fi.com/msouza3d" target="_blank" rel="noopener">Support Marcelo Souza</a></p>
@@ -845,6 +899,7 @@ body.viewing .app{display:none}
         <div class="tabs cats" id="shareCats">
           <button data-cat="image" class="on">Image</button>
           <button data-cat="text">Text</button>
+          <button data-cat="cdrop">3D plugins (.cdrop)</button>
           <button data-cat="apps">Apps</button>
         </div>
         <span class="spacer"></span>
@@ -903,6 +958,15 @@ body.viewing .app{display:none}
       <div class="cardprev specprev"><iframe id="specFrame" title="Spec sheet preview"></iframe></div>
       </div>
 
+      <div class="pane" id="paneCdrop">
+        <div class="cdropbox">
+          <div class="cdstrip" id="cdStrip"></div>
+          <div class="cdgrad" id="cdGrad" hidden></div>
+          <button class="primary" id="cdSave">⤓ Save .cdrop</button>
+          <p id="cdNote"></p>
+          <p>Open the file in the Chromadrop plugin for <b>Blender</b> or <b>3ds Max</b>, or back here with Open image. Cinema 4D and Houdini are coming soon. <a href="https://github.com/kumodot/Chromadrop/tree/main/plugins" target="_blank" rel="noopener">Get the plugins</a></p>
+        </div>
+      </div>
       <div class="pane" id="paneText">
         <div class="shareopts" id="c4dOpts" style="display:none">
           <label title="This scene only: swatches are saved inside the .c4d and travel with the file. All scenes: saved in your Cinema 4D preferences, available in every scene on this computer (not inside the file).">Add swatches to
@@ -954,12 +1018,14 @@ body.viewing .app{display:none}
   <footer class="vfoot">
     <span class="gtitle">Get the palette</span>
     <button class="primary" id="vCopyAll" title="Copy every color in the format picked above">⧉ Copy all</button>
+    <button data-vdl="cdrop" title="Chromadrop file, for the Blender and 3ds Max plugins">.cdrop</button>
     <button data-vdl="card" title="The palette card as a PNG image">PNG card</button>
     <button data-vdl="pdf" title="Spec sheet with every value as selectable text">PDF</button>
     <button data-vdl="c4d" title="Python script that adds the palette to Cinema 4D swatches">Cinema 4D</button>
+    <button data-vdl="blender" title="Python script that adds the palette to Blender">Blender</button>
+    <button data-vdl="procreate" title="Procreate palette, first 30 colors">Procreate</button>
     <button data-vdl="ase" title="Adobe Swatch Exchange: Photoshop, Illustrator, Affinity, Procreate">ASE</button>
     <button data-vdl="gpl" title="GIMP palette: GIMP, Krita, Inkscape, Aseprite">GPL</button>
-    <button data-vdl="json" title="Full data: HEX, RGB, sRGB, linear and ACEScg">JSON</button>
     <span class="spacer"></span>
     <span class="vcredit" id="vCredit"></span>
   </footer>
@@ -1026,7 +1092,7 @@ body.viewing .app{display:none}
 // ============================================================
 // Chromadrop
 // ============================================================
-const APP = { name: "Chromadrop", version: "0.12.13", year: 2026 };
+const APP = { name: "Chromadrop", version: "0.13.2", year: 2026 };
 const CREDIT = `Marcelo Souza / Kumodot.art - ${APP.year} // @Msouza3d`;
 console.log(`${APP.name} v${APP.version} loaded`);
 
@@ -1205,7 +1271,9 @@ async function copyText(txt, label) {
 
 // ---------------- Image loading ----------------
 const MAX_SRC = 4096;
+const isCdrop = f => !!f && /\.(cdrop|json)$/i.test(f.name || "");
 function loadFile(file) {
+  if (isCdrop(file)) return openCdrop(file);
   if (!file || !file.type.startsWith("image/")) return toast("Not an image");
   state.imgName = file.name ? file.name.replace(/\.[^.]+$/, "") : "pasted";
   const url = URL.createObjectURL(file);
@@ -1223,6 +1291,7 @@ function loadFile(file) {
     if (!state.palette.length) state.title = null;   // new image, new default name
     $("#drop").style.display = "none";
     $("#imgBox").style.display = "block";
+    clearGradient();
     layoutImage();
     extract();
   };
@@ -1695,6 +1764,7 @@ function uvFromEvent(e) {
 let dragStart = null, dragMoved = false;
 box.addEventListener("pointerdown", e => {
   if (e.button !== 0 || !state.imgLoaded) return;
+  if (grad.on) { gradDown(e); return; }
   const pinEl = e.target.closest(".pin");
   let c;
   if (pinEl) { c = byId(pinEl.dataset.id); dragMoved = false; }
@@ -1717,6 +1787,7 @@ box.addEventListener("pointerdown", e => {
 box.addEventListener("pointermove", e => {
   if (!state.imgLoaded) return;
   drawLoupe(e);
+  if (grad.on) { gradMove(e); return; }
   if (!dragPin) { const m = e.target.closest(".pin"); setHover(m ? m.dataset.id : null); return; }
   if (!dragMoved) {
     if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 3) return;  // click, not drag
@@ -1743,6 +1814,7 @@ box.addEventListener("pointermove", e => {
   setHover(dragPin.id);
 });
 box.addEventListener("pointerup", e => {
+  if (grad.on) { gradUp(e); return; }
   if (!dragPin) return;
   box.releasePointerCapture(e.pointerId);
   dragPin = null;
@@ -1782,6 +1854,94 @@ function drawLoupe(e) {
   if (x + 120 > st.width) x -= 164; if (y + 140 > st.height) y -= 184;
   lp.style.left = x + "px"; lp.style.top = y + "px"; lp.style.display = "block";
 }
+
+// ---------------- Gradient (drag a line over the image) ----------------
+// The line is sampled at GN points, then reduced: start with both ends and keep adding the point the
+// current gradient misses the most (OKLab distance) until it fits within the Detail tolerance.
+const GN = 257, GRAD_MAX = 32;   // 32 stops = Blender's ColorRamp limit
+const grad = { on: false, a: null, b: null, stops: [], drag: null };
+function gradFit(px, tol) {
+  const lab = px.map(c => oklab(c.r, c.g, c.b)), idx = [0, px.length - 1];
+  while (idx.length < GRAD_MAX) {
+    let worst = tol, at = -1;
+    for (let k = 1; k < idx.length; k++) {
+      const i0 = idx[k - 1], i1 = idx[k], A = px[i0], B = px[i1];
+      for (let i = i0 + 1; i < i1; i++) {
+        const t = (i - i0) / (i1 - i0), m = [A.r + (B.r - A.r) * t, A.g + (B.g - A.g) * t, A.b + (B.b - A.b) * t].map(Math.round);
+        const d = Math.sqrt(dist2(oklab(m[0], m[1], m[2]), lab[i]));
+        if (d > worst) { worst = d; at = i; }
+      }
+    }
+    if (at < 0) break;
+    idx.push(at); idx.sort((x, y) => x - y);
+  }
+  return idx.map(i => ({ pos: +(i / (px.length - 1)).toFixed(4), r: px[i].r, g: px[i].g, b: px[i].b }));
+}
+function computeGradient() {
+  if (!grad.a || !grad.b) return;
+  const rad = +$("#radius").value, px = [];
+  for (let i = 0; i < GN; i++) { const t = i / (GN - 1); px.push(sampleAt(grad.a.u + (grad.b.u - grad.a.u) * t, grad.a.v + (grad.b.v - grad.a.v) * t, rad)); }
+  const d = +$("#gradDetail").value / 100;
+  grad.stops = gradFit(px, 0.16 * Math.pow(0.05, d));   // detail 0 -> 0.16, detail 100 -> 0.008
+  renderGradient();
+}
+const gradCss = () => `linear-gradient(90deg, ${grad.stops.map(s => `${toHex(s)} ${+(s.pos * 100).toFixed(1)}%`).join(", ")})`;
+function renderGradient() {
+  const show = grad.on && !!grad.a && !!grad.b, svg = $("#gradLine");
+  svg.style.display = show ? "block" : "none";
+  $("#gradBar").style.display = grad.on ? "flex" : "none";
+  $$("#gradLine line").forEach(l => { if (show) { l.setAttribute("x1", grad.a.u * 100 + "%"); l.setAttribute("y1", grad.a.v * 100 + "%"); l.setAttribute("x2", grad.b.u * 100 + "%"); l.setAttribute("y2", grad.b.v * 100 + "%"); } });
+  $$(".gradend").forEach((el, i) => {
+    const q = i ? grad.b : grad.a, c = grad.stops[i ? grad.stops.length - 1 : 0];
+    el.style.display = show ? "block" : "none";
+    if (show) { el.style.left = q.u * 100 + "%"; el.style.top = q.v * 100 + "%"; if (c) el.style.background = toHex(c); }
+  });
+  const has = grad.stops.length > 1;
+  $("#gradPrev").style.background = has ? gradCss() : "var(--bg3)";
+  $("#gradPrev").innerHTML = has ? grad.stops.map(s => `<i style="left:${s.pos * 100}%;background:${toHex(s)}" title="${toHex(s)} at ${Math.round(s.pos * 100)}%"></i>`).join("") : "";
+  $("#gradInfo").textContent = has ? `${grad.stops.length} stops` : "Drag a line over the image";
+  ["gradFlip", "gradAdd", "gradCss", "gradExport"].forEach(id => { $("#" + id).disabled = !has; });
+}
+function clearGradient() { grad.a = grad.b = null; grad.stops = []; renderGradient(); }
+function setGradMode(on) {
+  if (on && !state.imgLoaded) return toast("Load an image first");
+  grad.on = on;
+  $("#btnGrad").classList.toggle("on", on); $("#imgBox").classList.toggle("gradmode", on);
+  renderGradient();
+}
+function gradDown(e) {
+  const end = e.target.closest(".gradend"), q = uvFromEvent(e);
+  if (end) grad.drag = end.dataset.end === "0" ? "a" : "b";
+  else { grad.a = q; grad.b = { ...q }; grad.stops = []; grad.drag = "b"; }
+  box.setPointerCapture(e.pointerId); e.preventDefault();
+}
+function gradMove(e) { if (grad.drag) { grad[grad.drag] = uvFromEvent(e); computeGradient(); } }
+function gradUp(e) {
+  if (!grad.drag) return;
+  grad.drag = null; box.releasePointerCapture(e.pointerId);
+  const r = box.getBoundingClientRect();
+  if (Math.hypot((grad.a.u - grad.b.u) * r.width, (grad.a.v - grad.b.v) * r.height) < 6) clearGradient();   // a click, not a line
+}
+$("#btnGrad").addEventListener("click", () => setGradMode(!grad.on));
+$("#gradDetail").addEventListener("input", computeGradient);
+$("#radius").addEventListener("change", computeGradient);
+$("#gradFlip").addEventListener("click", () => { [grad.a, grad.b] = [grad.b, grad.a]; computeGradient(); });
+$("#gradCss").addEventListener("click", () => copyText(gradCss(), "CSS gradient"));
+$("#gradAdd").addEventListener("click", () => {
+  const have = new Set(state.palette.map(toHex)), at = grad.stops.filter(s => !have.has(toHex(s)) && have.add(toHex(s)));
+  at.forEach(s => {
+    const u = grad.a.u + (grad.b.u - grad.a.u) * s.pos, v = grad.a.v + (grad.b.v - grad.a.v) * s.pos;
+    state.palette.push({ id: state.nextId++, source: "pin", name: "", r: s.r, g: s.g, b: s.b, u, v });
+  });
+  render(); toast(at.length ? `Added ${at.length} color${at.length === 1 ? "" : "s"}` : "Those colors are already in the palette");
+});
+$("#gradExport").addEventListener("click", () => {
+  if (!need()) return;
+  $("#sTitle").value = paletteTitle(); autoCardImage();
+  shareCat = shareFmt = "cdrop";
+  $("#shareModal").classList.add("open"); renderShare();
+});
+renderGradient();
 
 // ---------------- Toolbar ----------------
 for (const id of ["kCount", "mergeDE", "minPct"]) {
@@ -1866,6 +2026,7 @@ window.addEventListener("keydown", e => {
   const inImage = (!activeModule || activeModule.id === "image") && !e.ctrlKey && !e.metaKey && !e.altKey;
   if (inImage && (e.key === "e" || e.key === "E")) extract(true);
   if (inImage && (e.key === "b" || e.key === "B")) setView(view.mode === "blocks" ? "orig" : "blocks");
+  if (inImage && (e.key === "g" || e.key === "G") && !$(".modal.open")) setGradMode(!grad.on);
   if (inImage && (e.key === "v" || e.key === "V")) setView(view.mode === "value" ? "orig" : "value");
   if ("hHlL".includes(e.key) && !e.ctrlKey && !e.metaKey && !$(".modal.open")) toggleHistory();   // L = Library (H kept as alias)
   if ((e.key === "c" || e.key === "C") && !e.ctrlKey && !e.metaKey && !$(".modal.open")) quickCopyCard();
@@ -2406,7 +2567,9 @@ $("#viewer .vfoot").addEventListener("click", e => {
   else if (k === "c4d") { download(new Blob([buildC4D()], { type: "text/x-python" }), base() + "_c4d_swatches.py"); toast("Cinema 4D: Extensions > Script Manager, open the script, Execute"); }
   else if (k === "ase") download(buildASE(), base() + ".ase");
   else if (k === "gpl") download(new Blob([buildGPL()], { type: "text/plain" }), base() + ".gpl");
-  else if (k === "json") download(new Blob([buildText("json")], { type: "application/json" }), base() + ".json");
+  else if (k === "blender") { download(new Blob([buildBlender()], { type: "text/x-python" }), base() + "_blender.py"); toast("Blender: Scripting tab, open the script, Run"); }
+  else if (k === "procreate") download(buildProcreate(), base() + ".swatches");
+  else if (k === "cdrop") saveCdrop();
 });
 $("#vEditor").addEventListener("click", () => {
   const q = new URLSearchParams(location.hash.slice(1)); q.delete("v");
@@ -2449,6 +2612,12 @@ function buildShare(fmt) {
   if (fmt === "link") return shareLink();
   if (fmt === "c4d") return buildC4D();
   if (fmt === "gpl") return buildGPL();
+  if (fmt === "c4dgrad") return buildC4DGrad();
+  if (fmt === "blender") return buildBlender();
+  if (fmt === "cdrop") return buildCdrop();
+  if (fmt === "procreate") return `Procreate palettes (.swatches) are binary files: use Download, then open the file on the iPad.
+${P.length > PROCREATE_MAX ? `Procreate holds ${PROCREATE_MAX} colors per palette, so only the first ${PROCREATE_MAX} go in.\n` : ""}
+${title} · ${Math.min(P.length, PROCREATE_MAX)} colors`;
   if (fmt === "json" || fmt === "css") return buildText(fmt);
   if (fmt === "ase") return `Adobe Swatch Exchange (.ase) is a binary file: use Download.
 Opens in Photoshop, Illustrator, InDesign, Affinity, Procreate (import) and more.
@@ -2477,6 +2646,68 @@ ${paletteTitle() || "Palette"} · ${P.length} colors
   return [`${title} (${P.length} colors)`, "", ...P.map((c, i) => `${i + 1}. ${c.name}  ${toHex(c)}  ${shareCols(c).map(v => `${v[0]} ${v[1]}`).join("  ")}`), "", link || credit].join("\n");
 }
 // Cinema 4D swatch script. Verified on C4D 2025.3: AddColor wants c4d.Vector4d, sRGB 0-1.
+// ---- .cdrop: the palette + gradient as one JSON file, shared with the DCC plugins ----
+function buildCdrop() {
+  const d = JSON.parse(buildText("json")), name = cleanText(d.name, TITLE_MAX) || "Palette";
+  const out = { type: "chromadrop-palette", version: 1, ...d, name };
+  out.colors.forEach(c => { c.name = cleanText(c.name, NAME_MAX); });
+  if (grad.stops.length > 1) out.gradients = [{ name, stops: grad.stops.map(s => ({ pos: s.pos, hex: toHex(s) })) }];
+  return JSON.stringify(out, null, 2);
+}
+function saveCdrop() {
+  if (!need()) return;
+  download(new Blob([buildCdrop()], { type: "application/json" }), base() + ".cdrop");
+  toast("Saved " + base() + ".cdrop");
+}
+$("#btnCdrop").addEventListener("click", saveCdrop);
+$("#cdSave").addEventListener("click", saveCdrop);
+window.addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "s") return;
+  e.preventDefault();
+  saveCdrop();
+});
+// Opening a .cdrop / .json: one palette goes to the panel, a library file goes to the Library
+function openCdrop(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    let d; try { d = JSON.parse(rd.result); } catch { return toast("Not a valid Chromadrop file"); }
+    if (d && Array.isArray(d.palettes)) return importLibFile(file);
+    const raw = d && Array.isArray(d.colors) ? { name: d.name, colors: d.colors.filter(c => c && typeof c === "object").map(c => ({ hex: c.hex, name: c.name, w: c.coverage })) } : null;
+    const p = cleanLibEntry(raw);
+    if (!p) return toast("No palette found in that file");
+    if (p.suspect) showSuspect("This file contained code-like text. Chromadrop cleaned it, but be careful where the file came from.");
+    askReplaceOrMerge(p);
+  };
+  rd.readAsText(file);
+}
+// ---- Procreate .swatches: a zip with Swatches.json (HSB 0-1, 30 slots) ----
+function zipStore(name, text) {
+  const enc = new TextEncoder(), n = enc.encode(name), d = enc.encode(text);
+  let crc = ~0;
+  for (const b of d) { crc ^= b; for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); }
+  crc = ~crc >>> 0;
+  const rec = (sig, central) => {
+    const v = new DataView(new ArrayBuffer(central ? 46 : 30)); let o = 0;
+    const u16 = x => { v.setUint16(o, x, true); o += 2; }, u32 = x => { v.setUint32(o, x, true); o += 4; };
+    u32(sig); if (central) u16(20); u16(20); u16(0); u16(0); u16(0); u16(0x21); u32(crc); u32(d.length); u32(d.length); u16(n.length); u16(0);
+    if (central) { u16(0); u16(0); u16(0); u32(0); u32(0); }
+    return new Uint8Array(v.buffer);
+  };
+  const L = rec(0x04034b50, false), C = rec(0x02014b50, true), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, 1, true); end.setUint16(10, 1, true);
+  end.setUint32(12, C.length + n.length, true); end.setUint32(16, L.length + n.length + d.length, true);
+  return new Blob([L, n, d, C, n, end.buffer], { type: "application/octet-stream" });
+}
+const PROCREATE_MAX = 30;
+function buildProcreate() {
+  const sw = state.palette.slice(0, PROCREATE_MAX).map(c => {
+    const [h, s, v] = rgbToHsv(c.r, c.g, c.b);
+    return { hue: +(h / 360).toFixed(6), saturation: +s.toFixed(6), brightness: +v.toFixed(6), alpha: 1, colorSpace: 0 };
+  });
+  while (sw.length < PROCREATE_MAX) sw.push(null);
+  return zipStore("Swatches.json", JSON.stringify([{ name: cleanText(paletteTitle(), TITLE_MAX) || "Palette", swatches: sw }]));
+}
+
 // ---- Python exports: fixed templates + line-by-line check (security) ----
 // User text (palette / color names) only ever lands inside JSON-escaped strings.
 // After filling a template the result is matched against it again; anything unexpected is blocked.
@@ -2526,6 +2757,89 @@ def main():
 if __name__ == "__main__":
     main()
 `;
+const C4D_GRAD_TPL = `"""
+Chromadrop -> Cinema 4D gradient ({{COUNT}} stops)
+Generated by Chromadrop v{{VERSION}} - https://kumodot.github.io/Chromadrop/
+
+How to use: Extensions > Script Manager, paste, Execute.
+Creates a standard material with the gradient in its Color channel.
+Only run scripts from palettes you trust.
+"""
+import c4d
+
+NAME = {{GROUP}}
+# position, then sRGB 0-1
+STOPS = [
+{{STOP*}}
+]
+
+
+def scene_color(r, g, b):
+    # projects with OCIO color management store colors in render space
+    col = c4d.Vector(r, g, b)
+    key = getattr(c4d, "DOCUMENT_COLOR_MANAGEMENT", None)
+    if key is None or doc[key] != c4d.DOCUMENT_COLOR_MANAGEMENT_OCIO:
+        return col
+    return doc.GetColorConverter().TransformColor(col, c4d.COLORSPACETRANSFORMATION_OCIO_SRGB_TO_RENDERING)
+
+
+def main():
+    grad = c4d.Gradient()
+    grad.FlushKnots()
+    for i, (pos, r, g, b) in enumerate(STOPS):
+        grad.InsertKnot(scene_color(r, g, b), 1.0, pos, 0.5, i)
+    knots = grad.GetData(c4d.GRADIENT_KNOT)
+    for key, knot in list(knots):
+        knot[c4d.GRADIENTKNOT_INTERPOLATION] = c4d.GRADIENT_INTERPOLATION_LINEARKNOT
+        knots.SetContainer(key, knot)
+    grad.SetData(c4d.GRADIENT_KNOT, knots)
+    shader = c4d.BaseShader(c4d.Xgradient)
+    shader[c4d.SLA_GRADIENT_GRADIENT] = grad
+    mat = c4d.BaseMaterial(c4d.Mmaterial)
+    mat.SetName(NAME)
+    mat[c4d.MATERIAL_COLOR_SHADER] = shader
+    mat.InsertShader(shader)
+    doc.StartUndo()
+    doc.InsertMaterial(mat)
+    doc.AddUndo(c4d.UNDOTYPE_NEWOBJ, mat)
+    doc.EndUndo()
+    c4d.EventAdd()
+
+
+if __name__ == "__main__":
+    main()
+`;
+const BLENDER_TPL = `"""
+Chromadrop -> Blender palette ({{COUNT}} colors)
+Generated by Chromadrop v{{VERSION}} - https://kumodot.github.io/Chromadrop/
+
+How to use: Scripting tab, New, paste, Run.
+The palette shows up in the paint modes (Color Palette panel).
+Only run scripts from palettes you trust.
+"""
+import bpy
+
+NAME = {{GROUP}}
+# sRGB 0-1
+COLORS = [
+{{ROW*}}
+]
+# Color names, same order as COLORS (reference only)
+NAMES = {{NAMES}}
+
+
+def to_linear(v):
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+
+pal = bpy.data.palettes.new(NAME)
+pal.use_fake_user = True
+# Newer Blender versions store palette colors in linear, older ones in sRGB
+linear = bpy.types.PaletteColor.bl_rna.properties["color"].subtype == "COLOR"
+for rgb in COLORS:
+    pal.colors.new().color = [to_linear(v) for v in rgb] if linear else rgb
+print("Chromadrop: added palette", pal.name)
+`;
 const PY_TPL = "palette = [\n{{ROW*}}\n]\nnames = {{NAMES}}";
 const PY_ACES_TPL = "# ACEScg (AP1 linear)\n" + PY_TPL;
 const PY_BLOCKED = "# Chromadrop blocked this script: the palette has unexpected text.\n# Nothing here runs. Rename the palette or its colors and try again.";
@@ -2535,6 +2849,7 @@ const PY_RULES = {
   VERSION: v => /^\d+\.\d+\.\d+$/.test(v),
   BOOL: v => v === "True" || v === "False",
   ROW: v => /^    \(-?\d+\.\d+, -?\d+\.\d+, -?\d+\.\d+\),  # #[0-9A-F]{6}$/.test(v),
+  STOP: v => /^    \([01]\.\d{4}, [01]\.\d{6}, [01]\.\d{6}, [01]\.\d{6}\),  # #[0-9A-F]{6}$/.test(v),
   GROUP: v => { try { const x = JSON.parse(v); return jsonStrOk(x) && x.length <= TITLE_MAX && JSON.stringify(x) === v; } catch { return false; } },
   NAMES: v => { try { const x = JSON.parse(v); return Array.isArray(x) && x.every(n => jsonStrOk(n) && n.length <= NAME_MAX) && JSON.stringify(x) === v; } catch { return false; } },
 };
@@ -2577,35 +2892,64 @@ function buildC4D() {
   });
   return guardPy(code, C4D_TPL);
 }
+const py01 = v => (v / 255).toFixed(6);
+function buildBlender() {
+  const P = state.palette;
+  return guardPy(fillTpl(BLENDER_TPL, {
+    COUNT: String(P.length), VERSION: APP.version, GROUP: JSON.stringify(cleanText(paletteTitle(), TITLE_MAX) || "Chromadrop palette"),
+    ROW: P.map(c => pyRow([py01(c.r), py01(c.g), py01(c.b)], c)).join("\n"), NAMES: pyNames(P),
+  }), BLENDER_TPL);
+}
+function buildC4DGrad() {
+  if (grad.stops.length < 2) return "# No gradient yet.\n# In the Image module press G and drag a line over the image.";
+  return guardPy(fillTpl(C4D_GRAD_TPL, {
+    COUNT: String(grad.stops.length), VERSION: APP.version, GROUP: JSON.stringify(cleanText(paletteTitle(), TITLE_MAX) || "Chromadrop gradient"),
+    STOP: grad.stops.map(s => `    (${[s.pos.toFixed(4), py01(s.r), py01(s.g), py01(s.b)].join(", ")}),  # ${toHex(s)}`).join("\n"),
+  }), C4D_GRAD_TPL);
+}
 const SHARE_CATS = {
   image: [{ fmt: "card", label: "PNG card" }, { fmt: "spec", label: "Spec sheet (PDF / HTML)" }],
   text: [{ fmt: "link", label: "Link" }, { fmt: "md", label: "Markdown" }, { fmt: "slack", label: "Slack" }, { fmt: "plain", label: "Plain text" }],
-  apps: [{ fmt: "c4d", label: "Cinema 4D" }, { fmt: "ase", label: "ASE" }, { fmt: "gpl", label: "GPL" }, { fmt: "json", label: "JSON" }, { fmt: "css", label: "CSS" }],
+  cdrop: [{ fmt: "cdrop", label: ".cdrop" }],
+  apps: [{ fmt: "procreate", label: "Procreate" }, { fmt: "ase", label: "ASE" }, { fmt: "gpl", label: "GPL" }, { fmt: "json", label: "JSON" }, { fmt: "css", label: "CSS" },
+    { fmt: "c4d", label: "C4D script" }, { fmt: "c4dgrad", label: "C4D gradient script" }, { fmt: "blender", label: "Blender script" }],
 };
-const lastFmt = { image: "card", text: "link", apps: "c4d" };
+const lastFmt = { image: "card", text: "link", cdrop: "cdrop", apps: "procreate" };
 let shareCat = "image";
-const DL = { md: [".md", "text/markdown"], c4d: ["_c4d_swatches.py", "text/x-python"], ase: [".ase"], gpl: [".gpl", "text/plain"], json: [".json", "application/json"], css: [".css", "text/css"] };
+const DL = { md: [".md", "text/markdown"], c4d: ["_c4d_swatches.py", "text/x-python"], c4dgrad: ["_c4d_gradient.py", "text/x-python"], blender: ["_blender.py", "text/x-python"], procreate: [".swatches"], ase: [".ase"], gpl: [".gpl", "text/plain"], json: [".json", "application/json"], css: [".css", "text/css"] };
 function renderShare() {
   $$("#shareCats button").forEach(b => b.classList.toggle("on", b.dataset.cat === shareCat));
   const subs = SHARE_CATS[shareCat];
   $("#shareTabs").innerHTML = subs.length > 1 ? subs.map(t => `<button data-fmt="${t.fmt}" class="${t.fmt === shareFmt ? "on" : ""}">${t.label}</button>`).join("") : "";
-  const isCard = shareFmt === "card", isSpec = shareFmt === "spec";
+  const isCard = shareFmt === "card", isSpec = shareFmt === "spec", isCdropFmt = shareFmt === "cdrop";
   $("#paneCard").classList.toggle("on", isCard); $("#paneSpec").classList.toggle("on", isSpec);
-  $("#paneText").classList.toggle("on", !isCard && !isSpec);
+  $("#paneText").classList.toggle("on", !isCard && !isSpec && !isCdropFmt); $("#paneCdrop").classList.toggle("on", isCdropFmt);
   if (isCard) { renderCard(); return; }
   if (isSpec) { renderSpec(); return; }
+  if (isCdropFmt) {
+    const n = state.palette.length, g = grad.stops.length > 1;
+    $("#cdStrip").innerHTML = state.palette.map(c => `<i style="background:${toHex(c)}"></i>`).join("");
+    $("#cdGrad").hidden = !g;
+    if (g) $("#cdGrad").style.background = `linear-gradient(90deg, ${grad.stops.map(x => `${toHex(x)} ${x.pos * 100}%`).join(", ")})`;
+    $("#cdNote").textContent = `${base()}.cdrop: ${n} color${n === 1 ? "" : "s"} with names${g ? " and the gradient" : ""}.`;
+    return;
+  }
   $("#shareText").value = buildShare(shareFmt);
   const isC4D = shareFmt === "c4d";
   $("#c4dOpts").style.display = isC4D ? "" : "none";
-  $("#shareSuspect").hidden = !(isC4D && state.suspect);
+  $("#shareSuspect").hidden = !(["c4d", "c4dgrad", "blender"].includes(shareFmt) && state.suspect);
   $("#textOpts").style.display = ["md", "slack", "plain"].includes(shareFmt) ? "" : "none";
   $("#linkOpts").style.display = ["md", "slack", "plain", "link"].includes(shareFmt) ? "" : "none";
   const dl = DL[shareFmt];
   $("#btnShareDl").style.display = dl ? "" : "none";
-  if (dl) $("#btnShareDl").textContent = `Download ${dl[0].replace(/^_c4d_swatches/, "")}`;
-  $("#btnShareCopy").style.display = shareFmt === "ase" ? "none" : "";
+  $("#btnShareDl").disabled = shareFmt === "c4dgrad" && grad.stops.length < 2;
+  if (dl) $("#btnShareDl").textContent = `Download ${dl[0].replace(/^_\w+(?=\.)/, "")}`;
+  $("#btnShareCopy").style.display = ["ase", "procreate"].includes(shareFmt) ? "none" : "";
   $("#shareNote").textContent =
     isC4D ? "Cinema 4D: Extensions > Script Manager, paste, Execute. Adds a swatch group named after the palette. Running it twice adds a second group. Share the link, not the script: whoever gets the link generates the script themselves."
+    : shareFmt === "c4dgrad" ? "Cinema 4D: Extensions > Script Manager, paste, Execute. Creates a material with the gradient in its Color channel."
+    : shareFmt === "blender" ? "Blender: Scripting tab, New, paste, Run. The palette shows up in the paint modes. Share the link, not the script."
+    : shareFmt === "procreate" ? "Send the file to the iPad (AirDrop, Files, cloud) and tap it: Procreate adds the palette."
     : shareFmt === "link" ? ($("#sViewer").checked ? "Opens a read-only viewer: big swatches, click any value to copy it, downloads for C4D, ASE, PDF... \"Open in editor\" takes them to the full app. The colors live in the link itself, nothing is uploaded." : "Anyone opening this link sees the palette in the Chromadrop editor. The colors live in the link itself, no image is uploaded.")
     : shareFmt === "slack" ? "Paste straight into a Slack message. Add a visual with Image → Copy image."
     : shareFmt === "md" ? "Notion, GitHub, Obsidian (tables render there). Not for email: use the PNG card or plain text."
@@ -2630,11 +2974,11 @@ $("#sViewer").checked = settings.linkViewer !== false; $("#sCredits").checked = 
 $("#sViewer").addEventListener("change", e => { settings.linkViewer = e.target.checked; saveSettings(); });
 $("#sCredits").addEventListener("change", e => { settings.linkCredits = e.target.checked; saveSettings(); });
 $("#sTitle").addEventListener("input", () => { state.title = $("#sTitle").value; renderShare(); });
-$("#btnShareCopy").addEventListener("click", () => copyText($("#shareText").value, shareFmt === "link" ? "share link" : shareFmt === "c4d" ? "C4D swatch script" : `${state.palette.length} colors as ${{ md: "Markdown", slack: "Slack text", plain: "text", gpl: "GPL", json: "JSON", css: "CSS" }[shareFmt] || "text"}`));
+$("#btnShareCopy").addEventListener("click", () => copyText($("#shareText").value, shareFmt === "link" ? "share link" : shareFmt === "c4d" ? "C4D swatch script" : shareFmt === "c4dgrad" ? "C4D gradient script" : shareFmt === "blender" ? "Blender script" : `${state.palette.length} colors as ${{ md: "Markdown", slack: "Slack text", plain: "text", gpl: "GPL", json: "JSON", css: "CSS" }[shareFmt] || "text"}`));
 $$("#c4dOpts input, #c4dOpts select").forEach(el => el.addEventListener("input", renderShare));
 $("#btnShareDl").addEventListener("click", () => {
   const dl = DL[shareFmt]; if (!dl || !need()) return;
-  const blob = shareFmt === "ase" ? buildASE() : new Blob([buildShare(shareFmt)], { type: dl[1] });
+  const blob = shareFmt === "ase" ? buildASE() : shareFmt === "procreate" ? buildProcreate() : new Blob([buildShare(shareFmt)], { type: dl[1] });
   download(blob, base() + dl[0]);
 });
 
