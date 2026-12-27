@@ -51,12 +51,12 @@ The **Video** tab turns a clip (or a folder of frames) into a Pixar-style color 
 
 Small versions of Chromadrop inside each app: open an image, extract, edit, sample a gradient, and send the colors to that app's materials, colors and ramps. They share the `.cdrop` file with the web app. Cinema 4D and Houdini versions are coming soon. Downloads and install steps are in [plugins/README.md](plugins/README.md).
 
-## Features (v0.13.2)
+## Features (v0.13.3)
 
 - **Cinema 4D swatches**: generates a script that adds your palette to C4D's Color Chooser, Document or Global.
 - **Gradient tool** (`G`): drag a line over the image and get the gradient under it, with as few stops as needed (Detail slider). Copy it as CSS, add the stops to the palette, or export it as a Cinema 4D gradient.
 - **`.cdrop` files**: **Save .cdrop** (`Ctrl+S`) saves the palette with its gradient as a file you open here or in the plugins. Drop one on the image area or import it into the Library.
-- **Library**: your palette library in a drawer over the image (`L`). Drag **To Library** onto it, name it, then load, add, rename, delete and reorder. Sort by name, date or color. Only colors and names are stored (in your browser), never the image. Export / import as `.json`.
+- **Library**: your palette library in a drawer over the image (`L`). Drag **To Library** onto it, name it, then load, add, save as `.cdrop`, rename, delete and reorder. Sort by name, date or color. Only colors and names are stored (in your browser), never the image. Export / import as `.json`.
 - **ACEScg values**: every color also shows its ACEScg (AP1 linear) value, for raw numbers in an ACES render pipeline (VEX, Python, typed node values). Toggle in Settings.
 - **Smart pins**: auto extract (weighted k-means in CIELAB) drops numbered pins on each dominant color. Controls for max colors, min coverage % and "snap to flat" (exact colors for flat art). Sliders update live.
 - **Edit pins freely**: drag any pin to resample, click empty space to add one, select and press `Del` to remove. Pins you add or move are kept when you re-extract. Adjustable sample radius and loupe.

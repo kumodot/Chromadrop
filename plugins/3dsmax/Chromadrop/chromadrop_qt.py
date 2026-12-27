@@ -7,6 +7,7 @@ The host passes an object with:
   actions         [(label, tooltip, function(panel))]
   formats         first copy format shown
   start_dir()     folder for the file dialogs
+  drop_card(panel, qimage)   optional: put the card in the scene, returns the status text
   convert(rgb)    optional: 0-255 sRGB -> scene values. With it, "Values in" is hidden
 """
 import os
@@ -215,6 +216,106 @@ class GradientBar(QtWidgets.QWidget):
             p.fillRect(self.rect(), QtGui.QColor("#23262b"))
 
 
+def png_bytes(qimage):
+    data = QtCore.QByteArray()
+    buf = QtCore.QBuffer(data)
+    buf.open(QtCore.QIODevice.WriteOnly)
+    qimage.save(buf, "PNG")
+    buf.close()
+    return bytes(data)
+
+
+class CardView(QtWidgets.QWidget):
+    """The card scaled to fit."""
+
+    def __init__(self):
+        QtWidgets.QWidget.__init__(self)
+        self.img = None
+        self.setMinimumSize(320, 80)
+
+    def paintEvent(self, _):
+        p = QtGui.QPainter(self)
+        p.fillRect(self.rect(), QtGui.QColor("#0e0f11"))
+        if self.img is None:
+            return
+        ratio = self.devicePixelRatioF()
+        size = QtCore.QSize(int(self.width() * ratio), int(self.height() * ratio))
+        img = self.img.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)      # scaled() averages, drawImage() would skip pixels
+        img.setDevicePixelRatio(ratio)
+        p.drawImage(QtCore.QPointF((self.width() - img.width() / ratio) / 2, (self.height() - img.height() / ratio) / 2), img)
+
+
+class CardDialog(QtWidgets.QDialog):
+    """Preview of the palette card, to copy or save."""
+
+    def __init__(self, panel):
+        QtWidgets.QDialog.__init__(self, panel)
+        self.panel = panel
+        self.setObjectName("chromadrop")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
+        self.setStyleSheet(STYLE.replace("QWidget#chromadrop", "QDialog#chromadrop"))
+        self.setWindowTitle("Palette card")
+        root = QtWidgets.QVBoxLayout(self)
+        root.setContentsMargins(8, 8, 8, 8)
+        self.view = CardView()
+        root.addWidget(self.view, 1)
+        row = QtWidgets.QHBoxLayout()
+        self.light = QtWidgets.QPushButton("Light")
+        self.light.setToolTip("Light background")
+        self.photo = QtWidgets.QPushButton("Image")
+        self.photo.setToolTip("Show the image above the colors")
+        has = panel.qimg is not None and any(c.u is not None for c in panel.pal.colors)
+        self.light.setCheckable(True)
+        self.photo.setCheckable(True)
+        self.photo.setChecked(has)
+        self.photo.setEnabled(has)
+        for box in (self.light, self.photo):
+            box.toggled.connect(lambda *_: self.render_now())
+            row.addWidget(box)
+        row.addStretch(1)
+        if hasattr(panel.host, "drop_card"):
+            panel._button("Drop in scene", "Add a plane with this card as its texture", self.drop, row)
+        panel._button("Copy", "Copy the card as an image", self.copy, row)
+        panel._button("Save PNG", "Save the card as PNG", self.save, row, True)
+        root.addLayout(row)
+        if not has:
+            self.photo.setToolTip("This palette has no image open")
+        self.render_now()
+
+    def render_now(self):
+        self.view.img = render_card(self.panel.pal, self.panel.qimg if self.photo.isChecked() else None, not self.light.isChecked())
+        self.fit()
+        self.view.update()
+
+    def fit(self):
+        """Window in the shape of the card: same width as before, or narrower if it would not fit on the screen."""
+        w, h = self.view.img.width(), self.view.img.height()
+        margins = self.layout().contentsMargins()
+        side = margins.left() + margins.right()
+        extra = margins.top() + margins.bottom() + self.layout().spacing() + self.light.sizeHint().height()
+        screen = self.panel.window().windowHandle()
+        area = (screen.screen() if screen else QtGui.QGuiApplication.primaryScreen()).availableGeometry()
+        self.wide = getattr(self, "wide", 700)
+        if self.isVisible() and not self.shrunk:
+            self.wide = self.view.width()        # the user resized it
+        view_w = min(self.wide, int((area.height() * .9 - extra) * w / h))
+        self.shrunk = view_w < self.wide
+        self.resize(view_w + side, int(round(view_w * h / float(w))) + extra)
+
+    def drop(self):
+        self.panel.run(lambda panel: panel.host.drop_card(panel, self.view.img))
+
+    def copy(self):
+        QtWidgets.QApplication.clipboard().setImage(self.view.img)
+        self.panel.say("Card copied")
+
+    def save(self):
+        path = self.panel._save_path("Save card", ".png")
+        if path:
+            self.panel.say("Saved " + path if self.view.img.save(path) else "Could not write " + path)
+
+
 class ChromadropPanel(QtWidgets.QWidget):
     def __init__(self, host, parent=None):
         QtWidgets.QWidget.__init__(self, parent)
@@ -330,8 +431,7 @@ class ChromadropPanel(QtWidgets.QWidget):
             for k, l in self.host.spaces:
                 self.space.addItem(l, k)
             row.addWidget(self.space, 1)
-        self._button("Copy card", "Copy the palette card as an image", self.copy_card, row)
-        self._button("Save card", "Save the palette card as PNG", self.save_card, row)
+        self._button("Palette card...", "Preview the palette card, then copy it or save it as PNG", self.show_card, row)
         root.addLayout(row)
         grid = QtWidgets.QGridLayout()
         for i, (label, tip, fn) in enumerate(self.host.actions):
@@ -539,21 +639,12 @@ class ChromadropPanel(QtWidgets.QWidget):
             core.save(path, self.pal, "Chromadrop for %s v%s" % (self.host.name, core.VERSION))
             self.say("Saved " + path)
 
-    def make_card(self):
+    def show_card(self):
         self._renamed()
-        placed = any(c.u is not None for c in self.pal.colors)
-        return render_card(self.pal, self.qimg if placed else None)
-
-    def copy_card(self):
         if not self.pal.colors:
             return self.say("The palette is empty")
-        QtWidgets.QApplication.clipboard().setImage(self.make_card())
-        self.say("Card copied")
-
-    def save_card(self):
-        path = self._save_path("Save card", ".png")
-        if path:
-            self.say("Saved " + path if self.make_card().save(path) else "Could not write " + path)
+        self.card = CardDialog(self)
+        self.card.show()
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls() or e.mimeData().hasImage():

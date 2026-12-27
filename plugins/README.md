@@ -1,13 +1,13 @@
 # Chromadrop plugins
 
-Small versions of [Chromadrop](https://kumodot.github.io/Chromadrop/) that live inside your 3D app. Each one opens an image, extracts the palette, lets you edit it, samples gradients along a line, saves the palette card and sends the colors to that app's own materials, colors and ramps.
+Small versions of [Chromadrop](https://kumodot.github.io/Chromadrop/) that live inside your 3D app. Each one opens an image, extracts the palette, lets you edit it, samples gradients along a line, previews and saves the palette card (or drops it in the scene as a textured plane), and sends the colors to that app's own materials, colors and ramps.
 
 They all read and write `.cdrop`, the same file the web app uses, so a palette made in one place opens in all of them.
 
 | App | Download | Sends to |
 |---|---|---|
-| Blender 4.2+ (tested on 5.3) | [MS_Chromadrop_Blender_v0.2.1.zip](dist/MS_Chromadrop_Blender_v0.2.1.zip) | Principled materials, object color, paint palettes, Color Ramps |
-| 3ds Max 2025+ (tested on 2026) | [Chromadrop_3dsMax_v0.1.1.zip](dist/Chromadrop_3dsMax_v0.1.1.zip) | Physical materials, wirecolor, gradient as an OSL map |
+| Blender 4.2+ (tested on 5.3) | [MS_Chromadrop_Blender_v0.2.3.zip](dist/MS_Chromadrop_Blender_v0.2.3.zip) | Principled materials, object color, paint palettes, Color Ramps |
+| 3ds Max 2025+ (tested on 2026) | [Chromadrop_3dsMax_v0.1.4.zip](dist/Chromadrop_3dsMax_v0.1.4.zip) | Physical materials, wirecolor, gradient as an OSL map |
 
 **Cinema 4D** and **Houdini** versions are coming soon.
 

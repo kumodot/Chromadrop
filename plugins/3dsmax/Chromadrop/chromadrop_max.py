@@ -4,6 +4,12 @@ Chromadrop for 3ds Max. Opened by Chromadrop.ms.
 By Marcelo Souza / Kumodot.art (@Msouza3d). Support: https://ko-fi.com/msouza3d
 
 CHANGELOG
+v0.1.4 (2026-12-25)
+  - "Drop in scene" in the card window: a plane in the shape of the card, with the card as its material.
+v0.1.3 (2026-12-25)
+  - The card window takes the shape of the card.
+v0.1.2 (2026-12-25)
+  - Palette card: preview with light or dark theme and with or without the image, then copy or save.
 v0.1.1 (2026-12-25)
   - Credits and Ko-fi link.
 v0.1.0 (2026-12-25)
@@ -139,7 +145,37 @@ def gradient(panel):
     return "Gradient map " + to_editor([osl])
 
 
+CARD_WIDTH = 100.0      # scene units
+
+
+def drop_card(panel, qimage):
+    """Plane standing on the grid, facing the front view. The PNG goes next to the .max, or in the images folder if it was never saved."""
+    saved = str(rt.maxFilePath)
+    folder = saved or str(rt.getDir(rt.Name("image")))
+    name = core.scene_name(panel.pal)
+    path = core.store(folder, name, ".png", ui.png_bytes(qimage))
+    height = CARD_WIDTH * qimage.height() / qimage.width()
+    with pymxs.undo(True, "Chromadrop card"):
+        tex = rt.Bitmaptexture(filename=path)
+        tex.name = name
+        mat = rt.PhysicalMaterial()
+        mat.name = name
+        mat.base_color_map = tex
+        mat.reflectivity = 0.0         # matte, so no highlight covers the colors
+        mat.roughness = 1.0
+        node = rt.Plane(width=CARD_WIDTH, length=height, widthsegs=1, lengthsegs=1)
+        node.name = name if rt.getNodeByName(name) is None else rt.uniqueName(name + "_")
+        rt.rotate(node, rt.eulerAngles(90, 0, 0))
+        node.pos = rt.Point3(0, 0, height / 2.0)
+        node.material = mat
+        rt.showTextureMap(mat, tex, True)
+        rt.select(node)
+    rt.redrawViews()
+    return ("Added %s, texture: %s" if saved else "Added %s. Scene not saved yet, texture: %s") % (node.name, path)
+
+
 class Host(object):
+    drop_card = staticmethod(drop_card)
     name = "3ds Max"
     formats = "rgb"
     spaces = []

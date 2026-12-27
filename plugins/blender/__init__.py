@@ -5,6 +5,11 @@ Sidebar (N) > Chromadrop, in the 3D View, Image Editor and Shader Editor.
 By Marcelo Souza / Kumodot.art (@Msouza3d). Support: https://ko-fi.com/msouza3d
 
 CHANGELOG
+v0.2.3 (2026-12-25)
+  - "Card to scene": a plane in the shape of the card, with the card as its material.
+v0.2.2 (2026-12-25)
+  - "Preview card" shows the palette card in its own window: light or dark, with or without
+    the image, then save it or copy it.
 v0.2.1 (2026-12-25)
   - Credits and Ko-fi link.
 v0.2.0 (2026-12-25)
@@ -20,7 +25,7 @@ v0.1.0 (2026-12-25)
 bl_info = {
     "name": "MS Chromadrop",
     "author": "Marcelo Souza / Kumodot.art",
-    "version": (0, 2, 1),
+    "version": (0, 2, 3),
     "blender": (4, 2, 0),
     "location": "Sidebar (N) > Chromadrop",
     "description": "Palettes and gradients from images, as materials and ramps",
@@ -89,6 +94,8 @@ class CHROMADROP_PG_state(bpy.types.PropertyGroup):
     count: IntProperty(name="Colors", default=8, min=2, max=16, description="Max number of colors")
     similar: FloatProperty(name="Similar", default=12, min=2, max=40, description="Colors closer than this are merged")
     detail: IntProperty(name="Detail", default=45, min=1, max=100, description="How closely the gradient stops follow the image")
+    card_light: BoolProperty(name="Light", description="Light background", update=lambda s, c: card_option(s, c))
+    card_image: BoolProperty(name="Image", default=True, description="Show the image above the colors", update=lambda s, c: card_option(s, c))
     fmt: EnumProperty(name="Copy as", items=[(k, l, "") for k, l in core.FORMATS if k != "vex"])
 
 
@@ -182,8 +189,8 @@ def text_mask(w, h, ops):
     return px[..., 0] * px[..., 3]
 
 
-def write_card(path, pal, img):
-    w, h, ops = core.card(pal, img[:2] if img else None)
+def write_card(path, pal, img, dark=True):
+    w, h, ops = core.card(pal, img[:2] if img else None, dark)
     cv = np.zeros((h, w, 3), dtype=np.float32)
     texts = [op for op in ops if op[0] == "text"]
     for op in ops:
@@ -221,6 +228,38 @@ def write_card(path, pal, img):
     finally:
         bpy.data.images.remove(out)
     return mask is not None
+
+
+CARD = "Chromadrop card"
+
+
+def card_source(st):
+    """The image to put on the card, or None."""
+    return cached_image(st.image) if st.card_image and st.image and any(c.u >= 0 for c in st.colors) else None
+
+
+def refresh_card(st):
+    """Draw the card to a temp file and (re)load it. A file, so Blender never asks to save it on exit."""
+    path = os.path.join(bpy.app.tempdir, "chromadrop_card.png")
+    write_card(path, get_palette(st), card_source(st), not st.card_light)
+    image = next((i for i in bpy.data.images if i.get("chromadrop_card")), None)
+    if image is None:
+        image = bpy.data.images.load(path)
+        image.name = CARD
+        image["chromadrop_card"] = True
+    else:
+        image.filepath = path
+        image.reload()
+    return image
+
+
+def card_option(st, _ctx):
+    if st.colors and any(i.get("chromadrop_card") for i in bpy.data.images):
+        refresh_card(st)
+
+
+def is_card(context):
+    return context.area.type == "IMAGE_EDITOR" and context.space_data.image is not None and bool(context.space_data.image.get("chromadrop_card"))
 
 
 # ---------------------------------------------------------------- operators
@@ -291,7 +330,8 @@ class OpenBase:
             return {"CANCELLED"}
         for win in context.window_manager.windows:
             for area in win.screen.areas:
-                if area.type == "IMAGE_EDITOR":
+                old = area.spaces.active.image if area.type == "IMAGE_EDITOR" else None
+                if area.type == "IMAGE_EDITOR" and not (old and old.get("chromadrop_card")):
                     area.spaces.active.image = image
         self.report({"INFO"}, "%d colors from %s" % (len(st.colors), image.name))
         return {"FINISHED"}
@@ -440,9 +480,7 @@ class CHROMADROP_OT_card(NeedsColors, bpy.types.Operator, ExportHelper):
 
     def execute(self, context):
         st = state(context)
-        pal = get_palette(st)
-        img = cached_image(st.image) if st.image and any(c.u is not None for c in pal.colors) else None
-        text = write_card(bpy.path.abspath(self.filepath), pal, img)
+        text = write_card(bpy.path.abspath(self.filepath), get_palette(st), card_source(st), not st.card_light)
         self.report({"INFO"}, "Saved " + self.filepath + ("" if text else " (this Blender version can't draw the labels)"))
         return {"FINISHED"}
 
@@ -813,22 +851,118 @@ class CHROMADROP_OT_window(bpy.types.Operator):
         return state(context).image is not None
 
     def execute(self, context):
-        before = set(w.as_pointer() for w in context.window_manager.windows)
-        bpy.ops.wm.window_new()
-        win = next((w for w in context.window_manager.windows if w.as_pointer() not in before), None)
-        if win is None:
+        if not open_window(context, state(context).image, True):
             self.report({"ERROR"}, "Blender could not open a window")
             return {"CANCELLED"}
-        area = win.screen.areas[0]
-        area.type = "IMAGE_EDITOR"
-        area.spaces.active.image = state(context).image
-        area.spaces.active.show_region_ui = True
-        STATE["pick"] = False
-        bpy.app.timers.register(lambda: setup_window(win, 0), first_interval=.15)
         return {"FINISHED"}
 
 
-def setup_window(win, tries):
+class CHROMADROP_OT_card_preview(NeedsColors, bpy.types.Operator):
+    """See the palette card before saving it"""
+    bl_idname, bl_label, bl_options = "chromadrop.card_preview", "Preview card", {"INTERNAL"}
+
+    def execute(self, context):
+        image = refresh_card(state(context))
+        for win in context.window_manager.windows:
+            for area in win.screen.areas:
+                if area.type == "IMAGE_EDITOR" and area.spaces.active.image == image:
+                    return {"FINISHED"}      # already on screen, now up to date
+        if not open_window(context, image, False):
+            self.report({"ERROR"}, "Blender could not open a window")
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+class CHROMADROP_OT_card_drop(NeedsColors, bpy.types.Operator):
+    """Add a plane with the palette card as its texture, at the 3D cursor.
+    The PNG is saved next to the .blend, or packed inside it if the file was never saved"""
+    bl_idname, bl_label, bl_options = "chromadrop.card_drop", "Card to scene", {"REGISTER", "UNDO"}
+    width: FloatProperty(name="Width", default=2, min=.001, subtype="DISTANCE")
+
+    def execute(self, context):
+        st = state(context)
+        pal = get_palette(st)
+        name = core.scene_name(pal)
+        path = os.path.join(bpy.app.tempdir, "chromadrop_drop.png")
+        write_card(path, pal, card_source(st), not st.card_light)
+        if bpy.data.filepath:
+            with open(path, "rb") as f:
+                final = core.store(os.path.dirname(bpy.data.filepath), name, ".png", f.read())
+            image = bpy.data.images.load(final, check_existing=True)
+            image.filepath = bpy.path.relpath(final)
+            where = "texture: " + final
+        else:
+            image = bpy.data.images.load(path)
+            image.pack()
+            where = "texture packed (file not saved yet)"
+        image.name = name
+        os.remove(path)
+        w, h = self.width, self.width * image.size[1] / image.size[0]
+        mesh = bpy.data.meshes.new(name)
+        # standing up and facing the front view, the cursor is the middle of the bottom edge
+        mesh.from_pydata([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 0, h), (-w / 2, 0, h)], [], [(0, 1, 2, 3)])
+        uv = mesh.uv_layers.new(name="UVMap")
+        for loop, co in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            loop.uv = co
+        mat = material_for(name, (255, 255, 255))
+        tree = mat.node_tree
+        tex = tree.nodes.new("ShaderNodeTexImage")
+        tex.image, tex.location = image, (-300, 300)
+        for n in tree.nodes:
+            if n.type == "BSDF_PRINCIPLED":
+                tree.links.new(tex.outputs["Color"], n.inputs["Base Color"])
+                n.inputs["Roughness"].default_value = 1
+                n.inputs["Specular IOR Level"].default_value = 0      # matte, so no highlight covers the colors
+        tree.nodes.active = tex       # shown in Solid view with Color: Texture
+        mesh.materials.append(mat)
+        ob = bpy.data.objects.new(name, mesh)
+        ob.location = context.scene.cursor.location
+        context.scene.collection.objects.link(ob)
+        layer = context.view_layer
+        layer.update()       # the new object is only in layer.objects after this
+        if ob.name in layer.objects and (layer.objects.active is None or layer.objects.active.mode == "OBJECT"):
+            for o in list(layer.objects.selected):
+                o.select_set(False)
+            ob.select_set(True)
+            layer.objects.active = ob
+        self.report({"INFO"}, "Added %s, %s" % (ob.name, where))
+        return {"FINISHED"}
+
+
+class CHROMADROP_OT_card_copy(bpy.types.Operator):
+    """Copy the card as an image"""
+    bl_idname, bl_label, bl_options = "chromadrop.card_copy", "Copy card", {"INTERNAL"}
+
+    @classmethod
+    def poll(cls, context):
+        return context.area is not None and is_card(context)
+
+    def execute(self, context):
+        region = next(r for r in context.area.regions if r.type == "WINDOW")
+        with context.temp_override(region=region):
+            bpy.ops.image.clipboard_copy()
+        self.report({"INFO"}, "Card copied")
+        return {"FINISHED"}
+
+
+def open_window(context, image, pick):
+    """New window with only an Image Editor and the Chromadrop tab."""
+    before = set(w.as_pointer() for w in context.window_manager.windows)
+    bpy.ops.wm.window_new()
+    win = next((w for w in context.window_manager.windows if w.as_pointer() not in before), None)
+    if win is None:
+        return False
+    area = win.screen.areas[0]
+    area.type = "IMAGE_EDITOR"
+    area.spaces.active.image = image
+    area.spaces.active.show_region_ui = True
+    if pick:
+        STATE["pick"] = False
+    bpy.app.timers.register(lambda: setup_window(win, 0, pick), first_interval=.15)
+    return True
+
+
+def setup_window(win, tries, pick):
     """The sidebar tab can only be picked after the window was drawn once."""
     try:
         area = win.screen.areas[0]
@@ -843,10 +977,11 @@ def setup_window(win, tries):
             zoom = min(free * .94 / w, region.height * .88 / h)
             bpy.ops.image.view_zoom_ratio(ratio=zoom)
             bpy.ops.image.view_pan(offset=(side.width / 2 / zoom, 0))
-            bpy.ops.chromadrop.pins("INVOKE_DEFAULT")
+            if pick:
+                bpy.ops.chromadrop.pins("INVOKE_DEFAULT")
     except (TypeError, StopIteration, RuntimeError, ReferenceError, IndexError):
         if tries < 10:
-            bpy.app.timers.register(lambda: setup_window(win, tries + 1), first_interval=.15)
+            bpy.app.timers.register(lambda: setup_window(win, tries + 1, pick), first_interval=.15)
 
 
 # ---------------------------------------------------------------- UI
@@ -866,6 +1001,21 @@ class ChromadropPanel:
 
     def draw(self, context):
         st, col = state(context), self.layout.column()
+        if is_card(context):
+            col.label(text="Palette card")
+            row = col.row(align=True)
+            row.prop(st, "card_light", toggle=True)
+            sub = row.row(align=True)
+            sub.enabled = st.image is not None
+            sub.prop(st, "card_image", toggle=True)
+            col.separator()
+            big = col.column()
+            big.scale_y = 1.4
+            big.operator("chromadrop.card", icon="FILE_TICK")
+            col.operator("chromadrop.card_drop", icon="MESH_PLANE")
+            col.operator("chromadrop.card_copy", icon="COPYDOWN")
+            col.operator("chromadrop.card_preview", text="Refresh", icon="FILE_REFRESH")
+            return
         if not st.image and not st.colors:
             big = col.column()
             big.scale_y = 1.8
@@ -908,7 +1058,10 @@ class ChromadropPanel:
         row = col.row(align=True)
         row.prop(st, "fmt", text="")
         row.operator("chromadrop.copy", text="Copy all").index = -1
-        col.operator("chromadrop.card", icon="IMAGE_DATA")
+        row = col.row(align=True)
+        row.operator("chromadrop.card_preview", icon="IMAGE_DATA")
+        row.operator("chromadrop.card")
+        col.operator("chromadrop.card_drop", icon="MESH_PLANE")
 
         box = self.layout.box().column(align=True)
         box.label(text="Use it in the scene")
@@ -955,7 +1108,8 @@ class CHROMADROP_PT_node(ChromadropPanel, bpy.types.Panel):
 
 
 CLASSES = (CHROMADROP_PG_color, CHROMADROP_PG_stop, CHROMADROP_PG_state, CHROMADROP_OT_open, CHROMADROP_OT_open_cdrop,
-           CHROMADROP_OT_drop, CHROMADROP_FH_image, CHROMADROP_FH_cdrop, CHROMADROP_OT_pins, CHROMADROP_OT_window, CHROMADROP_OT_extract,
+           CHROMADROP_OT_drop, CHROMADROP_FH_image, CHROMADROP_FH_cdrop, CHROMADROP_OT_pins, CHROMADROP_OT_window, CHROMADROP_OT_card_preview,
+           CHROMADROP_OT_card_copy, CHROMADROP_OT_card_drop, CHROMADROP_OT_extract,
            CHROMADROP_OT_edit, CHROMADROP_OT_copy, CHROMADROP_OT_save, CHROMADROP_OT_card, CHROMADROP_OT_materials,
            CHROMADROP_OT_assign, CHROMADROP_OT_paint_palette, CHROMADROP_OT_ramp, CHROMADROP_OT_line,
            CHROMADROP_UL_colors, CHROMADROP_PT_view3d, CHROMADROP_PT_image, CHROMADROP_PT_node)

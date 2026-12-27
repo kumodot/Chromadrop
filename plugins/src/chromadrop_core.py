@@ -11,10 +11,11 @@ An image is always (width, height, bytes RGBA 8-bit display sRGB, top row first)
 """
 import json
 import math
+import os
 import re
 import unicodedata
 
-VERSION = "0.1.1"
+VERSION = "0.1.4"
 SITE = "https://kumodot.github.io/Chromadrop/"
 CREDIT = "Marcelo Souza / Kumodot.art"
 HANDLE, INSTAGRAM = "@Msouza3d", "https://instagram.com/msouza3d"
@@ -425,6 +426,26 @@ def save(path, pal, generator):
 
 
 # ---------------------------------------------------------------- image sampling
+def scene_name(pal):
+    """Name of everything a card adds to a scene: object, material and texture file."""
+    return "Cdrop_" + ((clean_text(pal.name, TITLE_MAX).strip(". ") or "Palette").replace(" ", "_"))
+
+
+def store(folder, name, ext, data):
+    """Write bytes to folder/name.ext and return the path. Never replaces a different file: adds _2, _3..."""
+    for i in range(1, 1000):
+        path = os.path.join(folder, "%s%s%s" % (name, "" if i == 1 else "_%d" % i, ext))
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                if f.read() == data:
+                    return path
+            continue
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+    raise IOError("Too many files named " + name)
+
+
 def sample(img, u, v, radius=1):
     """Average color around (u, v), in linear light."""
     w, h, px = img
